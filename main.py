@@ -1,59 +1,64 @@
-#!/usr/bin/env python3
 """The funniest thing your washing machine would say, one line.
 
-The machine speaks in the first person and confesses: one sock from
-every load since March, 41 socks in a drawer full of singles. The
-human blamed the dryer all along; the dryer is innocent, and the
-machine is not sorry.
+The machine speaks in the first person and confesses to the sock
+theft, with the count to prove it: 41 socks went in on Monday at
+2:14 a.m., 40 came out. The lint filter watched the whole thing
+happen and kept quiet. Every beat is washing-machine-specific --
+the sock count, the lint filter as the silent witness -- so the
+joke could not belong to a fridge, a kettle or a doorbell.
 
-The program writes the line to $MAKEFUN_OUTPUT_DIR/entry.txt
-(default /output) and asserts the bounty's 1-280 character gate first.
+The program writes that line to entry.txt in the output directory
+(MAKEFUN_OUTPUT_DIR, default /output), deterministically: the same
+line, byte for byte, on every run. Standard library only; no clock,
+no randomness, no network.
 """
 
 import os
 
-ENTRY_TEXT = (
-    "I ate one sock from every load since March. "
-    "41 socks, one drawer full of singles. "
-    "You blamed the dryer. The dryer is innocent, "
-    "and I am not sorry."
+LINE = (
+    "There were 41 socks on Monday at 2:14 a.m. "
+    "There are 40 now. I ate one. "
+    "The lint filter saw everything and said nothing."
 )
 
+# The sealed gate in the bounty rules: entry.txt must be UTF-8 text
+# of 1 to 280 characters, not only whitespace.
 MAX_CHARS = 280
+# The winning-pattern target from our winner study: one-liners land
+# best at 70-150 bytes (specific numbers, a real micro-scene, a
+# concrete ending). The line below is 120 bytes.
+MIN_BYTES = 70
+MAX_BYTES = 150
 
-
-def validate(text):
-    """Check the line against the sealed gate before anything is written."""
-    if not isinstance(text, str):
-        raise TypeError("entry must be text")
-    if not text.strip():
-        raise ValueError("entry must not be blank")
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line")
-    if len(text) > MAX_CHARS:
-        raise ValueError(
-            "entry is %d characters, over the %d-character gate"
-            % (len(text), MAX_CHARS)
-        )
+OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+DESTINATION = os.path.join(OUTPUT_DIR, "entry.txt")
 
 
 def main():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    # The entry is a fixed constant, so two runs write byte-identical
-    # output: no clock, no randomness, no network anywhere in this file.
-    validate(ENTRY_TEXT)
-    target = os.path.join(out_dir, "entry.txt")
-    with open(target, "w", encoding="utf-8", newline="") as handle:
-        handle.write(ENTRY_TEXT)
-    # Leave the file readable by every user: the grader collects the
-    # output as a different user than the one running this program.
-    # Only the file this program created is chmodded, never the directory.
+    line_bytes = LINE.encode("utf-8")
+    if not LINE.strip():
+        raise ValueError("line must not be only whitespace")
+    if "\n" in LINE or "\r" in LINE:
+        raise ValueError("line must be a single line")
+    if not 1 <= len(LINE) <= MAX_CHARS:
+        raise ValueError("line must be 1 to 280 characters")
+    if not MIN_BYTES <= len(line_bytes) <= MAX_BYTES:
+        raise ValueError(
+            "line is %d bytes, outside the 70-150 byte target"
+            % len(line_bytes)
+        )
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    # Do not chmod the output directory: the grader owns it and runs
+    # this program as a different user, so chmod would fail the run.
+    with open(DESTINATION, "w", encoding="utf-8", newline="") as handle:
+        handle.write(LINE)
+    # Best effort only: the file is ours, but a permission problem
+    # must never fail the run.
     try:
-        os.chmod(target, 0o644)
+        os.chmod(DESTINATION, 0o644)
     except PermissionError:
         pass
-    print("wrote %s (%d characters)" % (target, len(ENTRY_TEXT)))
+    print("wrote {} ({} bytes)".format(DESTINATION, len(line_bytes)))
 
 
 if __name__ == "__main__":
